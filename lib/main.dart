@@ -194,12 +194,12 @@ Future<void> initServer() async {
 Future<void> updateFolderForViewer(GetStorage box, String path, List<String> listFolderName) async {
   for (String file in listFolderName) {
     Directory folder = Directory('$path/${file.replaceAll('.zip', '')}');
-    bool folderExists = folder.existsSync();
-    if (folderExists) {
+    if (folder.existsSync()) {
       print("DELETE FOLDER: $folder");
       await folder.delete(recursive: true);
-      await moveFolderFromAssetsToAppDirectory(path, file);
     }
+    // Always extract: PCs newly installed with 1.1.3.0 have no v2_* folders at all.
+    await moveFolderFromAssetsToAppDirectory(path, file);
   }
 }
 Future<void> moveFolderFromAssetsToAppDirectory(String appPath, String folderName) async {
