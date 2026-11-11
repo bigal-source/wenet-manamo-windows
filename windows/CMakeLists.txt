@@ -32,6 +32,11 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 
+# Keep compatibility with older Visual C++ runtimes (msvcp140.dll < 14.40).
+# Binaries built with VS 2022 17.10+ crash in msvcp140.dll (std::mutex) on PCs
+# with an older VC++ Redistributable. Applied globally so plugins get it too.
+add_compile_definitions(_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
+
 # Compilation settings that should be applied to most targets.
 #
 # Be cautious about adding new options here, as plugins use this function by
