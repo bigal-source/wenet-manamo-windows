@@ -38,3 +38,35 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+# sqflite_common_ffi 2.3.x loads sqlite3.dll from beside the executable in
+# release builds. Copy the DLL shipped with the resolved Pub package so it is
+# included in both the Release folder and the MSIX package.
+if(DEFINED ENV{PUB_CACHE} AND NOT "$ENV{PUB_CACHE}" STREQUAL "")
+  file(TO_CMAKE_PATH "$ENV{PUB_CACHE}" DART_PUB_CACHE)
+else()
+  file(TO_CMAKE_PATH "$ENV{LOCALAPPDATA}/Pub/Cache" DART_PUB_CACHE)
+endif()
+
+file(GLOB SQLITE3_DLL_CANDIDATES
+  LIST_DIRECTORIES false
+  "${DART_PUB_CACHE}/hosted/pub.dev/sqflite_common_ffi-*/lib/src/windows/sqlite3.dll"
+)
+if(NOT SQLITE3_DLL_CANDIDATES)
+  message(FATAL_ERROR
+    "sqlite3.dll was not found in the Pub cache. Run 'flutter pub get' before building.")
+endif()
+if(CMAKE_VERSION VERSION_GREATER_EQUAL "3.18")
+  list(SORT SQLITE3_DLL_CANDIDATES COMPARE NATURAL ORDER DESCENDING)
+else()
+  list(SORT SQLITE3_DLL_CANDIDATES ORDER DESCENDING)
+endif()
+list(GET SQLITE3_DLL_CANDIDATES 0 SQLITE3_DLL_PATH)
+
+add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${SQLITE3_DLL_PATH}"
+    "$<TARGET_FILE_DIR:${BINARY_NAME}>/sqlite3.dll"
+  COMMENT "Copying sqlite3.dll for sqflite_common_ffi"
+  VERBATIM
+)

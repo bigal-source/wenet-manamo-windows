@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:archive/archive.dart';
 import 'package:fluent_ui/fluent_ui.dart' hide Page;
 import 'package:flutter/foundation.dart';
@@ -45,55 +47,106 @@ class MyHttpOverrides extends HttpOverrides {
   }
 }
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await windowManager.ensureInitialized();
-  HttpOverrides.global = MyHttpOverrides();
-  dir = (await PathProviderWindows().getApplicationSupportPath())!;
-  GetStorage('info', dir);
-  await GetStorage.init('info');
-  if (!kIsWeb &&
-      [
-        TargetPlatform.windows,
-        TargetPlatform.android,
-      ].contains(defaultTargetPlatform)) {
-    SystemTheme.accentColor.load();
-  }
-  if (isDesktop) {
-    await flutter_acrylic.Window.initialize();
-    await flutter_acrylic.Window.hideWindowControls();
-    WindowOptions windowOptions = const WindowOptions(
-      center: true,
-      skipTaskbar: false,
-      minimumSize: Size(900, 700),
-      windowButtonVisibility: false,
-      titleBarStyle: TitleBarStyle.hidden,
+void main() {
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+      _writeStartupLog(
+        'Flutter framework error: ${details.exception}',
+        details.stack,
+      );
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      _writeStartupLog('Platform error: $error', stack);
+      return false;
+    };
+
+    _writeStartupLog('Startup started');
+    await windowManager.ensureInitialized();
+    _writeStartupLog('Window manager initialized');
+
+    HttpOverrides.global = MyHttpOverrides();
+    dir = (await PathProviderWindows().getApplicationSupportPath())!;
+    _writeStartupLog('Application support path: $dir');
+    GetStorage('info', dir);
+    await GetStorage.init('info');
+    _writeStartupLog('GetStorage initialized');
+
+    if (!kIsWeb &&
+        [
+          TargetPlatform.windows,
+          TargetPlatform.android,
+        ].contains(defaultTargetPlatform)) {
+      SystemTheme.accentColor.load();
+    }
+    if (isDesktop) {
+      await flutter_acrylic.Window.initialize();
+      await flutter_acrylic.Window.hideWindowControls();
+      const windowOptions = WindowOptions(
+        center: true,
+        skipTaskbar: false,
+        minimumSize: Size(900, 700),
+        windowButtonVisibility: false,
+        titleBarStyle: TitleBarStyle.hidden,
+      );
+      await windowManager.waitUntilReadyToShow(windowOptions, () async {
+        await windowManager.show();
+        await windowManager.setPreventClose(true);
+      });
+    }
+    _writeStartupLog('Window configuration complete');
+
+    if (Platform.isWindows) {
+      await register('manamoapp');
+      sqfliteFfiInit();
+      _writeStartupLog('sqflite FFI initialized');
+      SQLHelper();
+      _writeStartupLog('SQL helper initialized');
+    }
+    await setLanguageIme(LanguageIme.japaneseHiraganaIme);
+    _writeStartupLog('Windows setup complete');
+
+    try {
+      udid = await getUUID();
+      _writeStartupLog('Machine UUID acquired');
+    } catch (error, stack) {
+      // UUID is sent to the service but must not prevent the app and local
+      // viewer server from starting if PowerShell is unavailable in MSIX.
+      udid = '';
+      _writeStartupLog('Could not acquire machine UUID; continuing without it: $error', stack);
+    }
+
+    final deviceInfo = await DeviceInfoPlugin().windowsInfo;
+    deviceName = 'Windows ${deviceInfo.computerName}';
+    _writeStartupLog('Device info loaded: $deviceName');
+
+    await Future.delayed(const Duration(milliseconds: 100));
+    await DependencyCreator.init();
+    _writeStartupLog('Dependencies initialized');
+    await initServices();
+    _writeStartupLog('Services initialized; starting Flutter UI');
+    runApp(const MyApp());
+  }, (error, stack) {
+    _writeStartupLog('Uncaught startup error: $error', stack);
+  });
+}
+
+void _writeStartupLog(String message, [StackTrace? stack]) {
+  try {
+    final logFile = File(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}manamo_startup.log',
     );
-    await windowManager.waitUntilReadyToShow(windowOptions, () async {
-      await windowManager.show();
-      await windowManager.setPreventClose(true);
-      // await Future.delayed(const Duration(milliseconds: 500));
-      // await windowManager.maximize();
-    });
+    logFile.writeAsStringSync(
+      '${DateTime.now().toIso8601String()} $message'
+      '${stack == null ? '' : '\n$stack'}\n',
+      mode: FileMode.append,
+      flush: true,
+    );
+  } catch (_) {
+    // Logging must not interrupt app startup.
   }
-  if (Platform.isWindows) {
-    register('manamoapp');
-    sqfliteFfiInit();
-    SQLHelper();
-  }
-  await setLanguageIme(LanguageIme.japaneseHiraganaIme);
-  // udid = await FlutterUdid.udid;
-  // print(udid);
-  udid = await getUUID();
-  if (kDebugMode) print("== $udid ==");
-  final deviceInfoPlugin = DeviceInfoPlugin();
-  final deviceInfo = await deviceInfoPlugin.windowsInfo;
-  deviceName = "Windows ${deviceInfo.computerName}";
-  if (kDebugMode) print("== $deviceName ==");
-  await Future.delayed(const Duration(milliseconds: 100));
-  await DependencyCreator.init();
-  await initServices();
-  runApp(const MyApp());
 }
 
 Future<String> getUUID() async {
@@ -104,6 +157,14 @@ Future<String> getUUID() async {
       'Get-CimInstance Win32_ComputerSystemProduct | Select -ExpandProperty UUID'
     ],
   );
+  if (result.exitCode != 0) {
+    throw ProcessException(
+      'powershell.exe',
+      const ['-Command', 'Get-CimInstance Win32_ComputerSystemProduct'],
+      result.stderr.toString(),
+      result.exitCode,
+    );
+  }
   return result.stdout.toString().replaceAll('UUID = ', '').trim();
 }
 
@@ -122,6 +183,7 @@ initServices() async {
     print('starting services ...');
   }
   await Get.putAsync(() => AuthenService().init());
+  _writeStartupLog('Authentication service initialized');
   await initServer();
   if (kDebugMode) {
     print('All services started...');
@@ -151,6 +213,7 @@ Future<void> register(String scheme) async {
 
 Future<void> initServer() async {
   String path = "$dir/web";
+  _writeStartupLog('Preparing local viewer server at $path');
   //todo: file folder
   var zipPath = "$dir/viewer.zip";
   bool directoryExists = await Directory(path).exists();
@@ -182,13 +245,14 @@ Future<void> initServer() async {
 
   //todo: start server
   var handler = createStaticHandler(path, defaultDocument: 'index.html');
-  io.serve(handler, InternetAddress.loopbackIPv4, 8088).then((server) {
-    if (kDebugMode) {
-      print("Server Start");
-      print("${InternetAddress.loopbackIPv4}");
-      print('Serving at http://${server.address.host}:${server.port}');
-    }
-  });
+  final server = await io.serve(handler, InternetAddress.loopbackIPv4, 8088);
+  final serverUrl = 'http://${server.address.host}:${server.port}';
+  _writeStartupLog('Local viewer server listening at $serverUrl');
+  if (kDebugMode) {
+    print("Server Start");
+    print("${InternetAddress.loopbackIPv4}");
+    print('Serving at $serverUrl');
+  }
 }
 
 Future<void> updateFolderForViewer(GetStorage box, String path, List<String> listFolderName) async {
@@ -272,6 +336,7 @@ Future<bool> exactFile(String webPath, String zipPath) async {
         zip.delete();
       }
     } catch (e) {
+      _writeStartupLog('Viewer archive extraction failed: $e', StackTrace.current);
       if (kDebugMode) {
         print("exact error");
       }

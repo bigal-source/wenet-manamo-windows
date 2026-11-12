@@ -93,7 +93,7 @@ dependencies:
   desktop_webview_window:
     git:
       url: https://github.com/MixinNetwork/flutter-plugins.git
-      ref: main  # or specify a tag or commit hash
+      ref: 1859c2a02da74ec137aa939d9e3af52dd81d43ce  # or specify a tag or commit hash
       path: packages/desktop_webview_window
   window_size:
     git:
@@ -205,7 +205,7 @@ msix_config:
     show_prompt: true
     force_update_from_any_version: false
   languages: ja-jp, en-us
-  msix_version: 1.1.4.1
+  msix_version: 1.1.5.0
   certificate_path: C:\Binh\Server_Info\ManmoDesktop\ManmoDesktop\manamo.pfx
   certificate_password: bglapp
   protocol_activation: manamoapp
@@ -217,7 +217,10 @@ msix_config:
   architecture: x64
   # See https://docs.microsoft.com/en-us/windows/uwp/packaging/app-capability-declarations
   capabilities: "internetClient,microphone,webcam"
-
+  msix_dependencies:
+    - Name: "Microsoft.VCLibs.140.00.UWPDesktop"
+      Publisher: "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"
+      MinVersion: "14.0.30035.0"
 flutter_launcher_icons:
   # android: "launcher_icon"
   # ios: true
