@@ -229,6 +229,57 @@ class BookShelfController extends GetxController {
     update();
     _loading.value  = false;
   }
+  //todo: update category / 公開日 / 配信方法 of all downloaded books
+  bool _isUpdatingMeta = false;
+
+  Future<void> updateBooksMeta() async {
+    if (_isUpdatingMeta) return;
+    _isUpdatingMeta = true;
+    bool changed = false;
+    try {
+      // book_id -> category name from listBookByCategory.json
+      // (called only if it has not been called yet in this session, otherwise the cached result is used)
+      final cateMap = <String, String>{};
+      final online  = auth.isConnected.value == true;
+      if (online || BookProvider.cachedBookCategories != null) {
+        final cates = await BookProvider().getBookCategoriesCached(auth.idx.value);
+        for (final cate in cates) {
+          for (final b in cate.listBook ?? []) {
+            final id   = b.bookId;
+            final name = (b.categoryName ?? cate.categoryName ?? '').trim();
+            // a book in several categories: keep the first one
+            if (id != null && name.isNotEmpty) cateMap.putIfAbsent(id, () => name);
+          }
+        }
+      }
+
+      // Loop all downloaded books and overwrite the category whether it exists or not.
+      // Books not in listBookByCategory.json keep their current category.
+      // 公開日 / 配信方法 are taken from the stored book_info (no API call).
+      for (final cate in cateDownloads) {
+        for (final book in cate.books ?? <Bshelf>[]) {
+          if (book.id == null || book.bookAppId == null) continue;
+          final before = [book.categoryName, book.publishDate, book.distType].join('|');
+          book.fillMeta(category: cateMap[book.bookAppId]);
+          if ([book.categoryName, book.publishDate, book.distType].join('|') != before) {
+            // write only the 3 meta columns, to avoid overwriting last_page... while the user is reading
+            await SQLHelper.updateBookMeta(book);
+            changed = true;
+          }
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('updateBooksMeta error: $e');
+      }
+    } finally {
+      _isUpdatingMeta = false;
+    }
+    if (changed) {
+      await getListCategory();
+    }
+  }
+
   Future<void> gotoBookView(Bshelf book) async {
     UserService().getMetaDataFromServer(auth.idx.value, book.bookAppId!).then((value) => {
       printInfo(info: "123"),
@@ -468,6 +519,7 @@ class BookShelfController extends GetxController {
     var bookInfo = await BookProvider().bookInfo(corpname, bookSeq);
     bshelf.title = bookInfo.title;
     bshelf.bookInfo = jsonEncode(bookInfo.bookInfo);
+    bshelf.fillMeta(category: await BookProvider().getBookCategoryName(bookSeq));
     bookOpen.value = bshelf;
     await SQLHelper.updateBookShelf(bshelf);
     print("_getNewBookInfo");

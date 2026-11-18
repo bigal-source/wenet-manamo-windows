@@ -952,7 +952,7 @@ class BookShelf extends GetView<BookShelfController> {
                       child: Container(
                           padding: padding4,
                           width: MediaQuery.of(context).size.width,
-                          child:  const BodyStrongTextView(txtText: "カテゴリ : Microsoft office ", type: TextAlign.justify, scale: 1.0,)
+                          child: BodyStrongTextView(txtText: "カテゴリ : ${book.displayCategory}", type: TextAlign.justify, scale: 1.0,)
                       ),
                     ),
                   ],
@@ -967,7 +967,7 @@ class BookShelf extends GetView<BookShelfController> {
                       child: Container(
                         padding: padding4,
                         width: MediaQuery.of(context).size.width / 2,
-                        child: const BodyStrongTextView(txtText: "発行日: 2019/04/19:", type: TextAlign.justify, scale: 1.0,),
+                        child: BodyStrongTextView(txtText: "発行日 : ${book.displayPublishDate}", type: TextAlign.justify, scale: 1.0,),
                       ),
                     ),
                     Flexible(
@@ -998,7 +998,7 @@ class BookShelf extends GetView<BookShelfController> {
                       child: Container(
                           padding: padding4,
                           width: MediaQuery.of(context).size.width,
-                          child: const BodyStrongTextView(txtText: "配信方法 : ハイブリッド", type: TextAlign.justify, scale: 1.0,)
+                          child: BodyStrongTextView(txtText: "配信方法 : ${book.displayDistType}", type: TextAlign.justify, scale: 1.0,)
                       ),
                     ),
                   ],

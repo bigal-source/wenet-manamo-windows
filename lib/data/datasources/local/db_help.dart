@@ -26,23 +26,31 @@ class SQLHelper {
       var db = await databaseFactory.openDatabase(
         dbPath,
         options: OpenDatabaseOptions(
-            version: 4,
+            version: 5,
             onCreate: (sql.Database database, int version) async {
               await createTables(database);
             },
           onUpgrade: (sql.Database database, int oldVersion, int newVersion) async {
-            if (oldVersion < newVersion) {
+            if (oldVersion < 4) {
               await database.execute("drop table if exists last_synchronization");
               await createWBookSynchroTimeTable(database);
+            }
+            if (oldVersion < 5) {
+              await addBshelfMetaColumns(database);
             }
           },
         ),
       );
       return db;
     }else{
-      var db = sql.openDatabase(dbPath,version: 1,
+      var db = sql.openDatabase(dbPath,version: 2,
         onCreate: (sql.Database database, int version) async {
           await createTables(database);
+        },
+        onUpgrade: (sql.Database database, int oldVersion, int newVersion) async {
+          if (oldVersion < 2) {
+            await addBshelfMetaColumns(database);
+          }
         },
       );
       return db;
@@ -82,7 +90,10 @@ class SQLHelper {
         '          is_download INTEGER,'
         '          cate_id INTEGER,'
         '          pdf_id  INTEGER,'
-        '          device_id TEXT)'
+        '          device_id TEXT,'
+        '          category_name TEXT,'
+        '          publish_date TEXT,'
+        '          dist_type TEXT)'
     );
     // member
     await db.execute('CREATE TABLE '
@@ -141,6 +152,17 @@ class SQLHelper {
         '             book_seq TEXT, '
         '             synchro_offline_at TEXT, '
         '             synchro_online_at TEXT)');
+  }
+
+  /// Add category_name, publish_date, dist_type columns to the bshelf table (existing DB)
+  static Future<void> addBshelfMetaColumns(sql.Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(bshelf)');
+    final names   = columns.map((c) => c['name'].toString()).toSet();
+    for (final col in ['category_name', 'publish_date', 'dist_type']) {
+      if (!names.contains(col)) {
+        await db.execute('ALTER TABLE bshelf ADD COLUMN $col TEXT');
+      }
+    }
   }
 
   static Future<void> createWBookSynchroTimeTable(sql.Database db) async {
@@ -313,6 +335,20 @@ class SQLHelper {
     }else{
       return false;
     }
+  }
+  /// Update only category_name / publish_date / dist_type, leave other columns (last_page...) untouched
+  static Future<int> updateBookMeta(Bshelf book) async {
+    final db = await SQLHelper.db();
+    return await db.update(
+      'bshelf',
+      {
+        'category_name': book.categoryName,
+        'publish_date' : book.publishDate,
+        'dist_type'    : book.distType,
+      },
+      where: "id = ?",
+      whereArgs: [book.id],
+    );
   }
   static Future<int> updateBookShelf(Bshelf note) async {
     final db = await SQLHelper.db();

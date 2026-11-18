@@ -30,6 +30,24 @@ class BookProvider extends BaseService {
     return response.body == null ? 0 : int.parse(response.body['bookid_orig']) ;
   }
 
+  /// Last successful result of listBookByCategory.json in this app session (shared by Home and Bookshelf)
+  static List<BookCate>? cachedBookCategories;
+  static String? _cachedUserId;
+
+  /// Return the cached listBookByCategory.json result, or call the API if it has not been called yet
+  Future<List<BookCate>> getBookCategoriesCached(String userId) async {
+    final cached = cachedBookCategories;
+    if (cached != null && cached.isNotEmpty && _cachedUserId == userId) return cached;
+    try {
+      return await getBookCategories(userId);
+    } catch (e) {
+      if (kDebugMode) {
+        print('getBookCategoriesCached error: $e');
+      }
+      return [];
+    }
+  }
+
   //todo: get list categories book in home
   Future<List<BookCate>> getBookCategories(String userId) async {
     var customHeader = { 'X-Wisebook-Authorization': header, 'Cookie': 'PHPSESSID=iv3jv7rhitij20vo555s1h3eeb' };
@@ -49,6 +67,8 @@ class BookProvider extends BaseService {
     if (response.data['result'] == 'true') {
       var caterories = response.data['data'];
       result = List<BookCate>.from(caterories.map((x) => BookCate.fromJson(x)));
+      cachedBookCategories = result;
+      _cachedUserId        = userId;
     }
     return result;
   }
@@ -133,6 +153,26 @@ class BookProvider extends BaseService {
       result = BookDetailModel.fromJson(x);
     }
     return result;
+  }
+
+  /// Get the book's category name (joined with "、" if there are multiple)
+  /// The API also returns items whose cate_nm is numeric only -> skip them, keep names only
+  Future<String?> getBookCategoryName(String bookSeq) async {
+    final numeric = RegExp(r'^\d+$');
+    try {
+      final detail = await getBookDetail(bookSeq);
+      final names  = (detail.category ?? [])
+          .map((e) => (e.categoryName ?? '').trim())
+          .where((e) => e.isNotEmpty && !numeric.hasMatch(e))
+          .toSet()
+          .toList();
+      return names.isEmpty ? null : names.join('、');
+    } catch (e) {
+      if (kDebugMode) {
+        print('getBookCategoryName error: $e');
+      }
+      return null;
+    }
   }
 
   //todo: download limit

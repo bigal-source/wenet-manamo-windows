@@ -133,6 +133,8 @@ final router = GoRouter(
           builder: (context, state){
             return GetBuilder<BookShelfController>(
               init: BookShelfController(),
+              initState: (_) => BookShelfController.to.getListCategory()
+                  .then((_) => BookShelfController.to.updateBooksMeta()),
               // initState: (_) => BookShelfController.to.getListCategory(),
               // dispose: (state) { Get.delete<BookDetailController>();},
               builder: (s) {
@@ -150,7 +152,7 @@ final router = GoRouter(
             Book bookItem = state.extra as Book;
             return GetBuilder<BookDetailController>(
               init: BookDetailController(),
-              initState: (_) => BookDetailController.to.getBookDetail(bookItem.bookId!),
+              initState: (_) => BookDetailController.to.getBookDetail(bookItem.bookId!, categoryName: bookItem.categoryName),
               builder: (s){  return BookDetailPage( bookItem: bookItem, script: s.description);},
             );
           },

@@ -35,12 +35,17 @@ class BookDetailController extends GetxController{
   bool isFull = false;
   String openBookURL = '';
   final bookshelfController = Get.find<BookShelfController>();
+  /// Category name from the book list (cate_nm), key = bookSeq
+  final Map<String, String> _categoryNames = {};
 
   @override
   Future<void> onInit() async {
     super.onInit();
   }
-  Future<void> getBookDetail(String bookSeq) async{
+  Future<void> getBookDetail(String bookSeq, {String? categoryName}) async{
+    if (categoryName != null && categoryName.isNotEmpty) {
+      _categoryNames[bookSeq] = categoryName;
+    }
     if (await auth.checkAllowThisDeviceLogin()) {
       await getInfo(bookSeq);
       await setBookInfo(bookSeq);
@@ -111,6 +116,7 @@ class BookDetailController extends GetxController{
         lastPage      : 1,
         deviceId      : deviceId
     );
+    bookSave.fillMeta(category: await _getCategoryName(bookSeq));
     bookShelf.value  = await SQLHelper.saveBookShelf(bookSave);
     if(bookShelf.value.id! > 0){
       _downloadFile(bookInfo.bookAppId!);
@@ -122,10 +128,17 @@ class BookDetailController extends GetxController{
       print(bookInfo.bookAppId);
     }
   }
+  /// Prefer the category name from the book list, otherwise call bookDetail.json
+  Future<String?> _getCategoryName(String bookSeq) async {
+    final name = _categoryNames[bookSeq];
+    if (name != null && name.isNotEmpty) return name;
+    return await BookProvider().getBookCategoryName(bookSeq);
+  }
   Future<void> _getNewBookInfo(String bookSeq, Bshelf bshelf) async {
     var bookInfo = await BookProvider().bookInfo(corpname,bookSeq);
     bshelf.title = bookInfo.title;
     bshelf.bookInfo = jsonEncode(bookInfo.bookInfo);
+    bshelf.fillMeta(category: await _getCategoryName(bookSeq));
     bookShelf.value = bshelf;
     await SQLHelper.updateBookShelf(bshelf);
     print("_getNewBookInfo");

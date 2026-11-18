@@ -28,6 +28,9 @@ class Bshelf {
   int? cateId;
   int? pdfId;
   String? deviceId;
+  String? categoryName;
+  String? publishDate;
+  String? distType;
 
   Bshelf({
     this.id,
@@ -54,6 +57,9 @@ class Bshelf {
     this.cateId,
     this.pdfId,
     this.deviceId,
+    this.categoryName,
+    this.publishDate,
+    this.distType,
   });
 
   Bshelf.fromJson(Map<String, dynamic> json) {
@@ -81,7 +87,45 @@ class Bshelf {
     cateId         = json["cate_id"];
     pdfId          = json["pdf_id"];
     deviceId       = json["device_id"];
+    categoryName   = json["category_name"];
+    publishDate    = json["publish_date"];
+    distType       = json["dist_type"];
   }
+
+  /// Get the value for `name` in book_info (e.g. 公開日, 配信方法)
+  String? infoValue(String name) {
+    if (bookInfo == null || bookInfo!.isEmpty) return null;
+    try {
+      final list = jsonDecode(bookInfo!);
+      if (list is List) {
+        for (final item in list) {
+          if (item is Map && item['name'] == name) {
+            final value = item['info']?.toString();
+            return (value == null || value.isEmpty) ? null : value;
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Fill publishDate, distType from book_info and categoryName (if provided)
+  void fillMeta({String? category}) {
+    publishDate = infoValue('公開日') ?? publishDate;
+    distType    = infoValue('配信方法') ?? distType;
+    if (category != null && category.isNotEmpty) {
+      categoryName = category;
+    }
+  }
+
+  // Drop numeric-only values (old data saved before the API filter was added)
+  String get displayCategory    => (categoryName ?? '')
+      .split('、')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty && !RegExp(r'^\d+$').hasMatch(e))
+      .join('、');
+  String get displayPublishDate => publishDate ?? infoValue('公開日') ?? '';
+  String get displayDistType    => distType ?? infoValue('配信方法') ?? '';
 
   Map<String, dynamic> toJson(){
     final data = <String, dynamic>{};
@@ -109,6 +153,9 @@ class Bshelf {
     data["cate_id"]          = cateId;
     data["pdf_id"]           = pdfId;
     data["device_id"]        = deviceId;
+    data["category_name"]    = categoryName;
+    data["publish_date"]     = publishDate;
+    data["dist_type"]        = distType;
     return data;
   }
 }

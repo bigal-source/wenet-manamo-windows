@@ -495,6 +495,7 @@ class SearchBookController extends GetxController with GetSingleTickerProviderSt
         cateId        : 1,
         lastPage      : 1,
       );
+      bookSave.fillMeta(category: await BookProvider().getBookCategoryName(bookId));
       await SQLHelper.saveBookShelf(bookSave).then((value) => {
             printInfo(info:" 1 $type" ),
             bookShelf.value = value,
