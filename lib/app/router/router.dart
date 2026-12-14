@@ -1,3 +1,4 @@
+import 'package:manamo/presentation/views/maintenance_gate.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -244,7 +245,7 @@ final router = GoRouter(
         GoRoute(
           path: '/login',
           name: 'login',
-          builder: (context, state) => LoginView(),
+          builder: (context, state) => MaintenanceGate(child: LoginView()),
         ),
         /// Setting
         GoRoute(
