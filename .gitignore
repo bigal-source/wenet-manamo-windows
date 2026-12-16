@@ -152,3 +152,4 @@ app.*.symbols
 .gclient_previous_sync_commits
 
 /lib/app/config/secret_key.dart
+/tool/

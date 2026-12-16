@@ -1,3 +1,4 @@
+//PRD
 String host = 'https://wb.manamo.jp/';
 String api = 'https://wb.manamo.jp';
 String emailManamoURL   = 'https://admin-ebook.manamo.jp';
@@ -12,6 +13,7 @@ String corpname = 'm101507';
 // String hostname = 'manamo.bigal.work';
 // String corpname = 'm101507';
 
+//STG
 // String host = 'https://wenetwb8.bigal.work/';
 // String api = 'https://wenetwb8.bigal.work';
 // String emailManamoURL   = 'https://wenetwb8cms.bigal.work';
